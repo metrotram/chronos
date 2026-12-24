@@ -155,9 +155,21 @@ namespace Chronos
             frame.MouseLeftButtonDown+=delegate{t.Focus();};
             return frame;
         }
-        protected static Button Item(string label,bool selected,Action select)
+        protected static Button Item(string label,bool selected,Action select,bool showCheck=false)
         {
-            var b=ButtonFor(Label(label,14,null,selected?Theme.Accent:Theme.Ink),select,selected?Theme.Selected:Theme.White);
+            UIElement content=Label(label,14,null,selected?Theme.Accent:Theme.Ink);
+            if(selected && showCheck){
+                // @atomaro/icons — CheckLarge16, in the original 16 x 16 view box.
+                var check=new System.Windows.Shapes.Path{
+                    Data=Geometry.Parse("M14.0304 5.03033L7.03039 12.0303C6.73749 12.3232 6.26262 12.3232 5.96973 12.0303L1.96973 8.03033L3.03039 6.96967L6.50006 10.4393L12.9697 3.96967L14.0304 5.03033Z"),
+                    Width=16,Height=16,Fill=Theme.Accent,VerticalAlignment=V.Center,
+                    Margin=new Thickness(12,0,0,0),IsHitTestVisible=false};
+                DockPanel.SetDock(check,Dock.Right);
+                var row=new DockPanel();
+                row.Children.Add(check);row.Children.Add(content);content=row;
+            }
+            var b=ButtonFor(content,select,selected?Theme.Selected:Theme.White);
+            if(selected && showCheck)AutomationProperties.SetItemStatus(b,"Выбрано");
             b.Padding=new Thickness(12,0,12,0);b.HorizontalContentAlignment=H.Stretch;
             b.Margin=new Thickness(0,0,0,4);NameFor(b,label);return b;
         }
@@ -191,7 +203,7 @@ namespace Chronos
         }
         void Add(string label,int id,bool active=false)
         {
-            var button=Item(label,active,delegate{command=id;DialogResult=true;});
+            var button=Item(label,active,delegate{command=id;DialogResult=true;},showCheck:true);
             Box.Children.Add(button);
         }
         public static int PickSize(int current,Window parent)

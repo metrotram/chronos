@@ -8,7 +8,7 @@ The bundled Manrope fonts are distributed under the [SIL Open Font License 1.1](
 
 ## Atomaro
 
-Design tokens based on @atomaro/ui-kit 0.1.3. Icons from the Atomaro design system (@atomaro/icons 1.0.1), rendered as PNG. The packages declare the ISC license.
+Design tokens based on @atomaro/ui-kit 0.1.3. Icons from the Atomaro design system (@atomaro/icons 1.0.1), rendered as PNG or, for CheckLarge16, as a vector path. The packages declare the ISC license.
 
 Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
 

@@ -10,7 +10,7 @@ using Threading=System.Threading;
 [assembly: AssemblyTitle("Хронос")]
 [assembly: AssemblyProduct("Хронос")]
 [assembly: AssemblyDescription("До четырёх часовых поясов на панели задач или рабочем столе")]
-[assembly: AssemblyVersion("4.2.1.0")]
+[assembly: AssemblyVersion("4.2.2.0")]
 
 namespace Chronos
 {

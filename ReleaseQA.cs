@@ -29,6 +29,28 @@ namespace Chronos
         static void Wait(int ms){for(int i=0;i<ms;i+=10){Application.DoEvents();Thread.Sleep(10);}}
         static T Get<T>(object instance,string name){return (T)instance.GetType().GetField(name,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(instance);}
         static void Call(object o,string method,params object[] args){o.GetType().GetMethod(method,BindingFlags.NonPublic|BindingFlags.Instance).Invoke(o,args);}
+        static void CheckMenu(Preferences prefs,string name)
+        {
+            var menu=Options.Menu(prefs);
+            Snap(menu,name);
+            var expected=new System.Collections.Generic.HashSet<string>{
+                prefs.Docked?"На панели задач":"На рабочем столе"};
+            if(prefs.Seconds)expected.Add("Показывать секунды");
+            if(prefs.Top&&!prefs.Docked)expected.Add("Поверх всех окон");
+            if(prefs.Login)expected.Add("Запускать при входе в Windows");
+            foreach(System.Windows.Controls.Button b in menu.Box.Children){
+                string text=System.Windows.Automation.AutomationProperties.GetName(b);
+                var row=b.Content as System.Windows.Controls.DockPanel;
+                bool active=expected.Remove(text);
+                if((row!=null)!=active)throw new Exception("Wrong check: "+text);
+                if(!active)continue;
+                var icon=(System.Windows.Shapes.Path)row.Children[0];
+                if(icon.Fill!=Theme.Accent||System.Windows.Controls.DockPanel.GetDock(icon)!=System.Windows.Controls.Dock.Right||
+                    icon.IsHitTestVisible||icon.ActualWidth!=16||System.Windows.Automation.AutomationProperties.GetItemStatus(b)!="Выбрано")
+                    throw new Exception("Incorrect check placement: "+text);
+            }
+            Assert(expected.Count==0,name+": checked items match preferences");
+        }
         static void TaskbarScenarios()
         {
             bool small;
@@ -99,7 +121,8 @@ namespace Chronos
                 Snap(new ZoneEditor(extra),"maximum");
                 Snap(new DisplaySettings(new Preferences{Docked=false,Top=true,Seconds=true}),"display");
                 Snap(new DisplaySettings(new Preferences{Docked=true}),"taskbar");
-                Snap(Options.Menu(new Preferences{Docked=false}),"menu");
+                CheckMenu(new Preferences{Docked=false,Top=true,Seconds=true},"menu");
+                CheckMenu(new Preferences{Docked=true,Top=false,Seconds=false},"menu-taskbar");
                 var menu=Options.Menu(new Preferences());
                 menu.ContentRendered+=delegate{
                     ((System.Windows.Controls.Button)menu.Box.Children[0]).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
