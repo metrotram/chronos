@@ -83,6 +83,7 @@ namespace Chronos
                 foreach(var c in cities)
                 {
                     double col=Math.Max(seconds?124:77,Math.Min(140,Math.Ceiling(Words(c.Name,regular,14,Theme.Muted).Width)));
+                    if(x>24)dc.DrawRectangle(hc?SystemColors.WindowTextBrush:Theme.Soft,null,new Rect(x-12,20,1,48));
                     Print(dc,c.Name,regular,14,hc?SystemColors.WindowTextBrush:Theme.Muted,x+col*.5,26,col);
                     Print(dc,c.Time(utc,seconds),bold,28,hc?SystemColors.WindowTextBrush:Theme.Neutral,x+col*.5,56,col+12);
                     x+=col+24;
@@ -94,12 +95,20 @@ namespace Chronos
         {
             bool light=Theme.LightTaskbar(),hc=SystemParameters.HighContrast;
             Brush ink=hc?SystemColors.WindowTextBrush:light?Theme.Ink:Theme.Neutral;
-            Brush secondary=hc?ink:Theme.Muted;
+            Brush secondary=hc?ink:light?Theme.Soft:Theme.Disabled;
+            Brush line=hc?ink:Theme.ColorBrush(light?"#40222A39":"#4DECEEF1");
             return Render(size.Width,size.Height,delegate(DrawingContext dc){
                 double w=size.Width,h=size.Height;
-                dc.DrawRectangle(hc?SystemColors.WindowBrush:light?Theme.White:Theme.DarkPage,null,new Rect(0,0,w,h));
+                // Windows passes clicks through zero-alpha pixels of a layered child.
+                // Keep a single alpha step for hit testing, without a visible panel.
+                dc.DrawRectangle(Theme.ColorBrush(light?"#01FFFFFF":"#01000000"),null,new Rect(0,0,w,h));
                 int cols=compact?(cities.Length+1)/2:cities.Length;
                 double col=w/cols,k=Math.Min(h/46,col/(compact?(seconds?119:96):(seconds?98:84)));
+                double inset=Math.Round(h*.18);
+                for(int n=1;n<cols;n++)
+                    dc.DrawRectangle(line,null,new Rect(Math.Round(n*col),inset,Math.Max(1,Math.Round(k)),h-2*inset));
+                if(compact)for(int n=0;n<cities.Length/2;n++)
+                    dc.DrawRectangle(line,null,new Rect(Math.Round(n*col+6*k),Math.Floor(h/2),Math.Max(1,Math.Round(col-12*k)),1));
                 for(int i=0;i<cities.Length;i++){
                     var c=cities[i];double left=(compact?i/2:i)*col;
                     string t=c.Time(utc,seconds);

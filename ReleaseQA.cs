@@ -90,6 +90,8 @@ namespace Chronos
                             using(var bg=new Bitmap(width,50))
                             using(var g=Graphics.FromImage(bg))
                             {
+                                if(bmp.GetPixel(1,1).A>1||bmp.GetPixel(1,1).A==0)throw new Exception("Taskbar fill");
+                                if(!small&&count>1&&bmp.GetPixel(width/count,25).A<20)throw new Exception("Missing divider");
                                 g.Clear(Color.FromArgb(30,31,34));g.DrawImageUnscaled(bmp,0,0);
                                 bg.Save("testing/bar"+count+sec+small+".png",ImageFormat.Png);
                             }
