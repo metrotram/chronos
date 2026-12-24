@@ -1,0 +1,8 @@
+﻿*.exe
+*.pdb
+*.resources
+testing/
+settings.txt
+.vs/
+obj/
+bin/
