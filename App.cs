@@ -10,7 +10,7 @@ using Threading=System.Threading;
 [assembly: AssemblyTitle("Хронос")]
 [assembly: AssemblyProduct("Хронос")]
 [assembly: AssemblyDescription("До четырёх часовых поясов на панели задач или рабочем столе")]
-[assembly: AssemblyVersion("4.1.2.0")]
+[assembly: AssemblyVersion("4.2.0.0")]
 
 namespace Chronos
 {
@@ -128,6 +128,10 @@ namespace Chronos
         Point position;
 
         long lastStamp=-1;
+        int labelWidth;
+        IntPtr incompatibleHost;
+        bool warned;
+        DateTime retryBar;
         bool inMenu,closed,layoutDirty,compact,usingDesktop;
         System.Windows.Window editor;
 
@@ -294,15 +298,23 @@ namespace Chronos
             if(layoutDirty) {layoutDirty=false;Layout();}
             var utc=DateTime.UtcNow;
             IntPtr host=prefs.Docked?Bar.Handle:IntPtr.Zero;
-            bool small=false;
-            var slot=host==IntPtr.Zero?Rectangle.Empty:Bar.Slot(host,prefs.Seconds,redraw,prefs.Cities.Length,out small);
-            bool docked=host!=IntPtr.Zero&&!slot.IsEmpty;
-            if(!docked)host=IntPtr.Zero;
+            bool small=false,overlay=false;
+            if(labelWidth==0||redraw)labelWidth=Face.BarLabelWidth(prefs.Cities);
+            var slot=host==IntPtr.Zero?Rectangle.Empty:Bar.Slot(host,prefs.Seconds,redraw,prefs.Cities.Length,labelWidth,out small,out overlay);
+            bool docked=host!=IntPtr.Zero&&!slot.IsEmpty&&(reveal||utc>=retryBar);
+            if(!docked){host=IntPtr.Zero;overlay=false;}
+            else if(host==incompatibleHost)overlay=true;
+            if(overlay)slot.Offset(Bar.ClientArea(host).Location);
             if(window!=null && (window.Host!=host || !Native.IsWindow(window.Handle) ||
-                (docked && Bar.GetParent(window.Handle)!=host))) ClearWindow();
+                window.Overlay!=overlay || (docked && !overlay && Bar.GetParent(window.Handle)!=host))) ClearWindow();
             if(docked)
             {
-                usingDesktop=false;
+                usingDesktop=false;warned=false;
+                if(overlay&&!Bar.Exposed(host,slot))
+                {
+                    if(window!=null&&Native.IsWindowVisible(window.Handle))Native.ShowWindow(window.Handle,0);
+                    timer.Interval=350;return;
+                }
                 if(position!=slot.Location||dimensions!=slot.Size||compact!=small)
                 {
                     redraw=true;position=slot.Location;dimensions=slot.Size;compact=small;
@@ -311,17 +323,23 @@ namespace Chronos
             else if(!usingDesktop||window==null)
             {
                 usingDesktop=true;
+                if(prefs.Docked&&!warned){
+                    warned=true;
+                    tray.ShowBalloonTip(4500,"Хронос","Сейчас разместить часы на панели не удалось. «Хронос» повторит попытку автоматически.",ToolTipIcon.Info);
+                }
                 Layout();
                 redraw=true;
             }
             if(window==null || !Native.IsWindow(window.Handle))
             {
                 ClearWindow();
-                try { window=new ClockWindow(host); }
+                try { window=new ClockWindow(host,overlay); }
                 catch(System.ComponentModel.Win32Exception)
                 {
                     if(!docked)throw;
-                    Hint(utc);timer.Interval=1800;return;
+                    if(!overlay)incompatibleHost=host;
+                    else retryBar=utc.AddSeconds(15);
+                    Hint(utc);timer.Interval=100;return;
                 }
                 if(!docked)
                 {
@@ -335,7 +353,8 @@ namespace Chronos
             long stamp=utc.Ticks/TimeSpan.TicksPerMillisecond/period;
             if(redraw || stamp!=lastStamp || !Native.IsWindowVisible(window.Handle)
                 || Native.IsIconic(window.Handle) || window.Pinned!=prefs.Top ||
-                (docked && Bar.GetWindow(host,5)!=window.Handle))
+                (docked && !overlay && Bar.GetWindow(host,5)!=window.Handle)
+                || (overlay && Bar.Bounds(window.Handle)!=slot))
             {
                 try
                 {
@@ -346,14 +365,16 @@ namespace Chronos
                 catch(System.ComponentModel.Win32Exception)
                 {
                     if(!docked)throw;
-                    ClearWindow();Hint(utc);timer.Interval=1800;return;
+                    if(!overlay)incompatibleHost=host;
+                    else retryBar=utc.AddSeconds(15);
+                    ClearWindow();Hint(utc);timer.Interval=100;return;
                 }
                 lastStamp=stamp;
                 Hint(utc);
             }
             long current=DateTime.UtcNow.Ticks/TimeSpan.TicksPerMillisecond;
             long left=current/period==stamp ? period-current%period+16 : 30;
-            timer.Interval=(int)Math.Max(30,Math.Min(prefs.Docked?950:12000,left));
+            timer.Interval=(int)Math.Max(30,Math.Min(overlay?450:prefs.Docked?950:12000,left));
         }
         protected override void Dispose(bool disposing)
         {

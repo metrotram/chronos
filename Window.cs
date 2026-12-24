@@ -48,14 +48,16 @@ namespace Chronos
         public bool Dragging {get; private set;}
         Point origin;
         public readonly IntPtr Host;
-        public ClockWindow(IntPtr host)
+        public readonly bool Overlay;
+        public ClockWindow(IntPtr host,bool overlay=false)
         {
-            Host=host;
+            Host=host;Overlay=overlay;
+            bool child=host!=IntPtr.Zero&&!overlay;
             var cp=new CreateParams();
             cp.Caption="Хронос";
-            cp.Parent=host;
-            cp.Style=host==IntPtr.Zero?unchecked((int)0x80000000):0x44000000;
-            cp.ExStyle=0x80000|0x08000000|(host==IntPtr.Zero?0x80:0);
+            cp.Parent=child?host:IntPtr.Zero;
+            cp.Style=!child?unchecked((int)0x80000000):0x44000000;
+            cp.ExStyle=0x80000|0x08000000|(!child?0x80:0);
             cp.Width=1;cp.Height=1;
             CreateHandle(cp);
         }
@@ -88,10 +90,17 @@ namespace Chronos
                 if(bm!=IntPtr.Zero) Native.DeleteObject(bm);
                 Native.DeleteDC(dc);
             }
+            if(Overlay)
+            {
+                if(!Native.SetWindowPos(Handle,new IntPtr(-1),to.X,to.Y,size.Width,size.Height,0x50))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                return;
+            }
             if(Host!=IntPtr.Zero)
             {
                 // HWND_TOP within the taskbar only. Never assign desktop topmost style here.
-                Native.SetWindowPos(Handle,IntPtr.Zero,to.X,to.Y,size.Width,size.Height,0x50);
+                if(!Native.SetWindowPos(Handle,IntPtr.Zero,to.X,to.Y,size.Width,size.Height,0x50))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
                 return;
             }
             bool previousTop=Pinned;
@@ -146,6 +155,3 @@ namespace Chronos
         }
     }
 }
-
-
-

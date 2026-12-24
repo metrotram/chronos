@@ -12,14 +12,14 @@ Name "Хронос"
 Caption "Установка «Хронос»"
 OutFile "Chronos-Setup.exe"
 InstallDir "$LOCALAPPDATA\Chronos"
-BrandingText "Хронос  4.1.2"
+BrandingText "Хронос  4.2.0"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
-VIProductVersion "4.1.2.0"
+VIProductVersion "4.2.0.0"
 VIAddVersionKey /LANG=1049 "ProductName" "Хронос"
 VIAddVersionKey /LANG=1049 "FileDescription" "Установка «Хронос»"
-VIAddVersionKey /LANG=1049 "FileVersion" "4.1.2.0"
-VIAddVersionKey /LANG=1049 "ProductVersion" "4.1.2"
+VIAddVersionKey /LANG=1049 "FileVersion" "4.2.0.0"
+VIAddVersionKey /LANG=1049 "ProductVersion" "4.2.0"
 VIAddVersionKey /LANG=1049 "LegalCopyright" "Хронос"
 !define MUI_ICON "clock.ico"
 !define MUI_UNICON "clock.ico"
@@ -76,14 +76,14 @@ Section "Хронос"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Хронос.lnk" "$INSTDIR\Chronos.exe" "" "$INSTDIR\Chronos.exe" 0
   WriteRegStr HKCU "${ARP}" "DisplayName" "Хронос"
-  WriteRegStr HKCU "${ARP}" "DisplayVersion" "4.1.2"
+  WriteRegStr HKCU "${ARP}" "DisplayVersion" "4.2.0"
   WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${ARP}" "DisplayIcon" "$INSTDIR\Chronos.exe,0"
   WriteRegStr HKCU "${ARP}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${ARP}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${ARP}" "NoModify" 1
   WriteRegDWORD HKCU "${ARP}" "NoRepair" 1
-  WriteRegDWORD HKCU "${ARP}" "EstimatedSize" 570
+  WriteRegDWORD HKCU "${ARP}" "EstimatedSize" 740
 SectionEnd
 
 Section "Uninstall"

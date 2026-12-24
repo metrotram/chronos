@@ -47,6 +47,12 @@ namespace Chronos
                 w+=Math.Max(seconds?124:77,Math.Min(140,(int)Math.Ceiling(Words(c.Name,regular,14,Theme.Muted).Width)));
             return w;
         }
+        public static int BarLabelWidth(City[] cities)
+        {
+            int longest=0;
+            foreach(var c in cities)longest=Math.Max(longest,(int)Math.Ceiling(Words(c.Name,regular,14,Theme.Muted).Width));
+            return Math.Min(130,longest+14);
+        }
         public void Reset() {}
         public void Dispose() {}
         static void Print(DrawingContext dc,string text,Typeface tf,double em,Brush ink,double x,double cy,double width,double anchor=.5)

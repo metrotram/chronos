@@ -27,6 +27,54 @@ namespace Chronos
         static void Wait(int ms){for(int i=0;i<ms;i+=10){Application.DoEvents();Thread.Sleep(10);}}
         static T Get<T>(object instance,string name){return (T)instance.GetType().GetField(name,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(instance);}
         static void Call(object o,string method,params object[] args){o.GetType().GetMethod(method,BindingFlags.NonPublic|BindingFlags.Instance).Invoke(o,args);}
+        static void TaskbarScenarios()
+        {
+            bool small;
+            var area=new Rectangle(0,1032,1920,48);
+            var tray=new Rectangle(1610,1032,310,48);
+            var strip=new Rectangle(158,1032,1452,48);
+            var apps=new Rectangle(158,1032,810,48);
+            var blank=Rectangle.Empty;
+            var none=new Rectangle[0];
+            var slot=Bar.Fit(area,tray,strip,apps,none,1,false,2,112,out small);
+            Assert(slot.Right<tray.Left&&slot.Left>apps.Right&&!small,"classic taskbar");
+            var center=new Rectangle(602,1032,910,48);
+            var widgets=new Rectangle(0,1032,158,48);
+            var native=new[]{center,widgets,tray};
+            slot=Bar.Fit(area,blank,blank,blank,native,1,false,4,112,out small);
+            Assert(!slot.IsEmpty&&slot.Left>widgets.Right&&slot.Right<center.Left,"Win11 centered buttons, no TrayNotifyWnd, left gap");
+            slot=Bar.Fit(area,tray,strip,blank,none,1,false,2,112,out small);
+            Assert(!slot.IsEmpty&&slot.Right<tray.Left,"missing MSAA children");
+            slot=Bar.Fit(area,blank,blank,blank,none,1.25f,false,2,112,out small);
+            Assert(!slot.IsEmpty&&slot.Right<=area.Width-320,"shell without accessible children");
+            var full=new[]{new Rectangle(0,1032,810,48),new Rectangle(810,1032,800,48),tray};
+            Assert(Bar.Fit(area,tray,blank,blank,full,1,false,2,112,out small).IsEmpty,"no overlap when full");
+            var edge=new Rectangle(-1280,0,1280,60);
+            slot=Bar.Fit(edge,new Rectangle(-260,0,260,60),blank,blank,new[]{new Rectangle(-1280,0,861,60)},1.25f,false,2,112,out small);
+            Assert(small&&slot.Left>861&&slot.Right<1020,"compact on negative-origin screen at 125 percent");
+            for(int count=1;count<=4;count++)
+                foreach(var k in new[]{1f,1.25f,1.5f,2f}){
+                    var bar=new Rectangle(0,0,1920,(int)(48*k));
+                    var sys=new Rectangle(1520,0,400,bar.Height);
+                    var row=new[]{new Rectangle(0,0,650,bar.Height),sys};
+                    var s=Bar.Fit(bar,sys,blank,blank,row,k,true,count,112,out small);
+                    if(s.IsEmpty||s.Left<=650||s.Right>=sys.Left||s.Bottom>bar.Height)throw new Exception("DPI matrix failed");
+                }
+            Assert(true,"16 combinations of DPI and city count");
+            var shell=Bar.Handle;
+            var bounds=Bar.ClientArea(shell);
+            var results=System.Threading.Tasks.Task.Run(()=>Bar.ReadControls(shell,bounds));
+            if(!results.Wait(3600))throw new Exception("Taskbar scan timed out");
+            var visible=results.Result;
+            var measured=Bar.Fit(bounds,Bar.Bounds(Bar.FindWindowEx(shell,IntPtr.Zero,"TrayNotifyWnd",null)),blank,blank,visible,
+                Native.Scale(bounds.Location),false,2,Face.BarLabelWidth(City.Defaults()),out small);
+            Console.WriteLine("Taskbar controls: "+visible.Length+", slot: "+measured);
+            if(!measured.IsEmpty){
+                measured.Offset(bounds.Location);
+                Assert(!visible.Any(v=>v.IntersectsWith(measured)),"UIA slot avoids occupied bounds");
+            }
+            Console.WriteLine("Bridge: "+(Bar.FindWindowEx(shell,IntPtr.Zero,"Windows.UI.Composition.DesktopWindowContentBridge",null)!=IntPtr.Zero));
+        }
         [STAThread] static int Main()
         {
             try
@@ -39,7 +87,10 @@ namespace Chronos
                 var all=City.Defaults().Concat(new[]{new City(City.Find("Nepal Standard Time"),"Офис в Катманду"),
                     new City(City.Find("Eastern Standard Time"),"Друзья")}).ToArray();
                 Assert(all[0].Time(utc,false)=="23:30"&&all[1].Time(utc,false)=="00:30"&&all[2].Time(utc,false)=="03:15"&&all[3].Time(utc,false)=="16:30"&&all[3].Time(utc.AddMonths(6),false)=="17:30","midnight, 45-minute offset, DST");
-                Assert(City.Read(new string[7])[0].Name=="Кёниг","old preferences");
+                Assert(City.Read(new string[7])[0].Name=="Калининград"&&City.Defaults()[0].Alias==""&&City.Defaults()[1].Name=="Москва","default names without custom aliases");
+                var existing=City.Read(new[]{"","","1","0","0","3","1","clocks-v1","Kaliningrad Standard Time","Дом"});
+                Assert(existing.Length==1&&existing[0].Alias=="Дом","custom aliases preserved");
+                TaskbarScenarios();
                 Snap(new ZoneEditor(City.Defaults()),"editor");
                 var extra=City.Defaults().Concat(new[]{new City(City.Find("Ekaterinburg Standard Time"),"Офис"),
                     new City(City.Find("Tokyo Standard Time"),"Друзья")}).ToArray();
@@ -55,7 +106,20 @@ namespace Chronos
                 var e=new ZoneEditor(all);
                 e.ContentRendered+=delegate{
                     Get<System.Collections.Generic.List<System.Windows.Controls.TextBox>>(e,"fields")[0].Text="Дом";
-                    Call(e,"MoveUp",1);Call(e,"RemoveAt",2);
+                    var body=Get<System.Windows.Controls.StackPanel>(e,"body");
+                    var r=(System.Windows.Controls.StackPanel)body.Children[0];
+                    var down=(System.Windows.Controls.Button)r.Children[5];
+                    if(!down.IsEnabled||r.Children[4].IsEnabled)throw new Exception("First row actions");
+                    down.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                    var f=Get<System.Collections.Generic.List<System.Windows.Controls.TextBox>>(e,"fields");
+                    if(f[1].Text!="Дом")throw new Exception("Down arrow");
+                    r=(System.Windows.Controls.StackPanel)body.Children[1];
+                    ((System.Windows.Controls.Button)r.Children[4]).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                    if(f[0].Text!="Дом")throw new Exception("Up arrow");
+                    var drag=e.GetType().GetMethod("Destination",BindingFlags.NonPublic|BindingFlags.Instance);
+                    int last=(int)drag.Invoke(e,new object[]{0,187.0});int first=(int)drag.Invoke(e,new object[]{last,-399.0});
+                    if(first!=0||last!=3)throw new Exception("Drag target");
+                    Call(e,"MoveRow",first,last);Call(e,"MoveRow",last,1);Call(e,"RemoveAt",2);
                     e.Accept.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
                 };
                 Assert(e.ShowDialog()==true&&e.Value.Length==3&&e.Value[1].Name=="Дом","editing, moving and removing");
@@ -107,6 +171,9 @@ namespace Chronos
                     Call(app,"Choose",1); Wait(100);Call(app,"Choose",6);Wait(350);
                     w=Get<ClockWindow>(app,"window");
                     Assert(w.Host==Bar.Handle && Native.IsWindowVisible(w.Handle),"4 taskbar clocks");
+                    app.GetType().GetField("incompatibleHost",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(app,Bar.Handle);
+                    Call(app,"Refresh",true);Wait(180);w=Get<ClockWindow>(app,"window");
+                    Assert(w.Overlay&&Bar.ClientArea(Bar.Handle).Contains(Bar.Bounds(w.Handle))&&Native.IsWindowVisible(w.Handle),"transparent fallback on the real taskbar");
                     Call(app,"Choose",7); Wait(200);w=Get<ClockWindow>(app,"window");
                     Assert(w.Host==IntPtr.Zero&&Native.IsWindowVisible(w.Handle),"return to desktop");
                 }

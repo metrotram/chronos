@@ -44,7 +44,7 @@ namespace Chronos
         public static TimeZoneInfo Find(string id){return All.FirstOrDefault(z=>z.Id==id);}
         public static City[] Defaults()
         {
-            return new[]{new City(Find("Kaliningrad Standard Time")??TimeZoneInfo.Utc,"Кёниг"),
+            return new[]{new City(Find("Kaliningrad Standard Time")??TimeZoneInfo.Utc),
                 new City(Find("Russian Standard Time")??TimeZoneInfo.Local)};
         }
         public static City[] Read(string[] lines)
@@ -78,7 +78,7 @@ namespace Chronos
                 case "Tokyo Standard Time":return s+" Токио Tokyo";
                 case "China Standard Time":return s+" Шанхай Пекин Гонконг Beijing Shanghai";
                 case "Arabian Standard Time":return s+" Дубай Dubai";
-                case "Kaliningrad Standard Time":return s+" Кёниг";
+                case "Kaliningrad Standard Time":return s+" Kaliningrad";
                 case "Russian Standard Time":return s+" Москва Санкт-Петербург Moscow Петербург";
                 case "India Standard Time":return s+" Дели Мумбаи Bangalore";
                 default: return s;

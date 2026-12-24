@@ -223,10 +223,18 @@ namespace Chronos
         {
             rows=new List<City>(cities);
             var header=Row();header.Height=20;
-            foreach(var pair in new[]{Tuple.Create("Время",84),Tuple.Create("Часовой пояс",324),Tuple.Create("Подпись (необязательно)",248)}){
+            header.Margin=new Thickness(32,0,0,0);
+            foreach(var pair in new[]{Tuple.Create("Время",84),Tuple.Create("Часовой пояс",292),Tuple.Create("Подпись (необязательно)",224)}){
                 var item=Label(pair.Item1,14,null,Theme.Muted);item.Width=pair.Item2;header.Children.Add(item);
             }
             Box.Children.Add(header);Box.Children.Add(body);Build();
+            PreviewKeyDown+=delegate(object sender,KeyEventArgs e){
+                Key key=e.Key==Key.System?e.SystemKey:e.Key;
+                if(Keyboard.Modifiers!=ModifierKeys.Alt||(key!=Key.Up&&key!=Key.Down))return;
+                for(int i=0;i<body.Children.Count-1;i++)if(body.Children[i].IsKeyboardFocusWithin){
+                    e.Handled=true;MoveRow(i,i+(key==Key.Up?-1:1));return;
+                }
+            };
             Footer(delegate{Collect();Value=rows.ToArray();DialogResult=true;});
             timer.Tick+=delegate{Tick();};Loaded+=delegate{timer.Start();};Closed+=delegate{timer.Stop();};
         }
@@ -245,11 +253,55 @@ namespace Chronos
             if(index<0){if(rows.Count<4)rows.Add(new City(p.Selected));}
             else {
                 var old=rows[index];
-                rows[index]=new City(p.Selected,old.Alias=="Кёниг"&&old.Zone.Id!=p.Selected.Id?"":old.Alias);
+                rows[index]=new City(p.Selected,old.Alias);
             }
             Build();fields[index<0?rows.Count-1:index].Focus();
         }
-        void MoveUp(int i){if(i==0)return;Collect();var c=rows[i];rows.RemoveAt(i);rows.Insert(i-1,c);Build();}
+        void MoveRow(int from,int to)
+        {
+            if(from<0||from>=rows.Count||to<0||to>=rows.Count||from==to)return;
+            Collect();
+            var city=rows[from];rows.RemoveAt(from);rows.Insert(to,city);
+            Build();fields[to].Focus();fields[to].CaretIndex=fields[to].Text.Length;
+        }
+        int Destination(int from,double delta)
+        {
+            return Math.Max(0,Math.Min(rows.Count-1,from+(int)Math.Round(delta/48,MidpointRounding.AwayFromZero)));
+        }
+        void EnableReorder(StackPanel row,int from,UIElement grip)
+        {
+            bool grabbed=false;double start=0;
+            Action clear=delegate{
+                grabbed=false;
+                foreach(UIElement other in body.Children)other.RenderTransform=Transform.Identity;
+                Panel.SetZIndex(row,0);row.Background=Brushes.Transparent;
+                if(grip.IsMouseCaptured)grip.ReleaseMouseCapture();
+            };
+            grip.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
+                if(rows.Count<2)return;
+                start=e.GetPosition(body).Y;
+                grabbed=grip.CaptureMouse();if(!grabbed)return;
+                Panel.SetZIndex(row,1);row.Background=Theme.Selected;e.Handled=true;
+            };
+            grip.MouseMove+=delegate(object sender,MouseEventArgs e){
+                if(!grabbed)return;
+                if(e.LeftButton!=MouseButtonState.Pressed){clear();return;}
+                double delta=e.GetPosition(body).Y-start;
+                int dest=Destination(from,delta);
+                for(int i=0;i<rows.Count;i++){
+                    double y=i==from?Math.Max(-from*48,Math.Min((rows.Count-1-from)*48,delta)):
+                        (i>from&&i<=dest?-48:i<from&&i>=dest?48:0);
+                    body.Children[i].RenderTransform=new TranslateTransform(0,y);
+                }
+                e.Handled=true;
+            };
+            grip.MouseLeftButtonUp+=delegate(object sender,MouseButtonEventArgs e){
+                if(!grabbed)return;
+                int dest=Destination(from,e.GetPosition(body).Y-start);
+                e.Handled=true;clear();MoveRow(from,dest);
+            };
+            grip.LostMouseCapture+=delegate{if(grabbed)clear();};
+        }
         void RemoveAt(int i){if(rows.Count>1){Collect();rows.RemoveAt(i);Build();}}
         void Build()
         {
@@ -257,18 +309,26 @@ namespace Chronos
             for(int i=0;i<rows.Count;i++){
                 int n=i;var city=rows[n];
                 var row=Row();row.Margin=new Thickness(0,12,0,0);
+                var grip=new Border{Child=IconFor("16EditorDragVerticalDots",20),Width=32,Height=36,
+                    Cursor=rows.Count>1?Cursors.SizeNS:Cursors.Arrow,Background=Brushes.Transparent,
+                    ToolTip="Перетащите строку или нажмите Alt + ↑ / ↓",Opacity=rows.Count>1?1:.4};
+                row.Children.Add(grip);EnableReorder(row,n,grip);
                 var time=Label("",18,FontWeights.ExtraBold);time.Width=84;
                 times.Add(time);row.Children.Add(time);
-                var select=SelectField(TitleFor(city.Zone),312,delegate{Pick(n);});
+                var select=SelectField(TitleFor(city.Zone),280,delegate{Pick(n);});
                 select.Margin=new Thickness(0,0,12,0);row.Children.Add(select);
-                TextBox input;row.Children.Add(Input(City.DefaultName(city.Zone),city.Alias,248,false,out input));
+                TextBox input;row.Children.Add(Input(City.DefaultName(city.Zone),city.Alias,224,false,out input));
                 fields.Add(input);
-                var up=ButtonFor(IconFor(n==0?"16NavigationArrowUp":"16NavigationArrowUp1",20),delegate{MoveUp(n);},null,36);
+                var up=ButtonFor(IconFor(n==0?"16NavigationArrowUp":"16NavigationArrowUp1",20),delegate{MoveRow(n,n-1);},null,36);
                 up.Margin=new Thickness(12,0,4,0);up.IsEnabled=n>0;
+                var down=ButtonFor(IconFor("16NavigationArrowDown",20),delegate{MoveRow(n,n+1);},null,36);
+                down.Margin=new Thickness(0,0,4,0);down.IsEnabled=n+1<rows.Count;
+                if(!down.IsEnabled)down.Opacity=.45;
+                down.ToolTip="Переместить ниже";NameFor(down,"Переместить ниже");
                 var del=ButtonFor(IconFor("16ActionTrash",20),delegate{RemoveAt(n);},null,36);
                 del.IsEnabled=rows.Count>1;if(!del.IsEnabled)del.Opacity=.4;
                 up.ToolTip="Переместить выше";del.ToolTip="Удалить пояс";NameFor(up,"Переместить выше");NameFor(del,"Удалить пояс");
-                row.Children.Add(up);row.Children.Add(del);body.Children.Add(row);
+                row.Children.Add(up);row.Children.Add(down);row.Children.Add(del);body.Children.Add(row);
             }
             Tick();
             bool canAdd=rows.Count<4;
