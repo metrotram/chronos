@@ -161,7 +161,14 @@ namespace Chronos
         public static readonly string[] Sizes={"Маленький","Обычный","Большой"};
         Options(int width):base("Меню часов",width,true)
         {
-            Deactivated+=delegate{if(IsVisible)Close();};
+            // WM_ACTIVATE can arrive inside Window.Close. Defer dismissal and never close twice.
+            bool closing=false;
+            Closing+=delegate{closing=true;};
+            Deactivated+=delegate{
+                if(!closing)Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate{
+                    if(!closing && IsVisible && !IsActive)Close();
+                }));
+            };
             PreviewKeyDown+=delegate(object sender,KeyEventArgs e){
                 if(e.Key==Key.Up||e.Key==Key.Down){
                     MoveFocus(new TraversalRequest(e.Key==Key.Up?FocusNavigationDirection.Previous:FocusNavigationDirection.Next));e.Handled=true;
