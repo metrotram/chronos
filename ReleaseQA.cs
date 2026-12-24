@@ -14,7 +14,9 @@ namespace Chronos
         static void Snap(PanelWindow f,string name)
         {
             var c=f.Card;
-            c.Effect=null;c.Margin=new System.Windows.Thickness(0);
+            Assert(c.Effect==null && System.Windows.Media.RenderOptions.GetClearTypeHint(c)==System.Windows.Media.ClearTypeHint.Enabled &&
+                System.Windows.Media.TextOptions.GetTextRenderingMode(c)==System.Windows.Media.TextRenderingMode.ClearType,
+                name+": ClearType on opaque content, separate shadow");
             c.Measure(new System.Windows.Size(1500,1000));c.Arrange(new System.Windows.Rect(c.DesiredSize));c.UpdateLayout();
             int w=(int)c.ActualWidth,h=(int)c.ActualHeight;
             var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap(w*2,h*2,192,192,System.Windows.Media.PixelFormats.Pbgra32);
@@ -124,6 +126,11 @@ namespace Chronos
                 };
                 Assert(e.ShowDialog()==true&&e.Value.Length==3&&e.Value[1].Name=="Дом","editing, moving and removing");
                 var picker=new ZonePicker(all[0]);
+                var scroll=Get<System.Windows.Controls.ScrollViewer>(picker,"scroll");
+                for(System.Windows.DependencyObject node=scroll;node!=null;node=System.Windows.Media.VisualTreeHelper.GetParent(node)){
+                    var element=node as System.Windows.UIElement;
+                    if(element!=null&&element.Effect!=null)throw new Exception("Effect applied to zone list text");
+                }
                 picker.ContentRendered+=delegate{
                     System.Windows.Input.Keyboard.ClearFocus();Snap(picker,"select");
                     var input=Get<System.Windows.Controls.TextBox>(picker,"filter");input.Text="альдебаран";

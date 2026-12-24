@@ -37,16 +37,20 @@ namespace Chronos
             ShowInTaskbar=false;Topmost=true;AllowsTransparency=true;Background=Brushes.Transparent;
             SizeToContent=SizeToContent.WidthAndHeight;FontFamily=Theme.Family;FontSize=14;Foreground=Theme.Ink;
             TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
-            TextOptions.SetTextRenderingMode(this,TextRenderingMode.Grayscale);
-            UseLayoutRounding=true;
+            UseLayoutRounding=true;SnapsToDevicePixels=true;
             Card=new Border{Width=width,CornerRadius=new CornerRadius(menu?6:8),Padding=menu?new Thickness(12,8,12,8):new Thickness(32),
-                Margin=new Thickness(22),Background=Theme.White,Child=Box,Effect=Shadow()};
-            Content=Card;
+                Background=Theme.White,Child=Box};
+            // Only the opaque card supports subpixel text. Keep the transparent window outside it.
+            RenderOptions.SetClearTypeHint(Card,ClearTypeHint.Enabled);
+            TextOptions.SetTextRenderingMode(Card,TextRenderingMode.ClearType);
+            TextOptions.SetTextHintingMode(Card,TextHintingMode.Fixed);
+            var surface=WithShadow(Card,new Thickness(22));
+            Content=surface;
             var pt=Forms.Cursor.Position;
             var area=Forms.Screen.FromPoint(pt).WorkingArea;
             double dpi=Native.Scale(pt);
             double scale=Math.Min(1,Math.Min((area.Width/dpi-8)/(width+44),(area.Height/dpi-8)/(menu?490:535)));
-            Card.LayoutTransform=new ScaleTransform(scale,scale);
+            if(scale<1)surface.LayoutTransform=new ScaleTransform(scale,scale);
             WindowStartupLocation=WindowStartupLocation.Manual;
             Left=(area.Left+area.Width/2)/dpi-(width+44)*scale/2;
             Top=(area.Top+area.Height/2)/dpi-190*scale;
@@ -73,6 +77,15 @@ namespace Chronos
             Box.Children.Add(header);
         }
         static DropShadowEffect Shadow(){return new DropShadowEffect{BlurRadius=24,ShadowDepth=6,Direction=270,Color=Color.FromRgb(34,42,57),Opacity=.16};}
+        // Applying a WPF effect to a text ancestor rasterizes the whole subtree.
+        static Grid WithShadow(Border panel,Thickness margin)
+        {
+            var layers=new Grid{Margin=margin};
+            layers.Children.Add(new Border{Background=panel.Background,CornerRadius=panel.CornerRadius,
+                Effect=Shadow(),IsHitTestVisible=false});
+            layers.Children.Add(panel);
+            return layers;
+        }
         protected static void NameFor(UIElement e,string name){AutomationProperties.SetName(e,name);}
         protected static StackPanel Row(){return new StackPanel{Orientation=Orientation.Horizontal};}
         protected static TextBlock Label(string s,double size=14,FontWeight? weight=null,Brush color=null)
@@ -148,10 +161,10 @@ namespace Chronos
             b.Padding=new Thickness(12,0,12,0);b.HorizontalContentAlignment=H.Stretch;
             b.Margin=new Thickness(0,0,0,4);NameFor(b,label);return b;
         }
-        protected static Border ListBoxFor(UIElement content)
+        protected static Grid ListBoxFor(UIElement content)
         {
-            return new Border{Child=content,Background=Theme.White,CornerRadius=new CornerRadius(6),
-                Effect=Shadow(),Margin=new Thickness(0,8,0,0),Padding=new Thickness(12,8,12,4)};
+            return WithShadow(new Border{Child=content,Background=Theme.White,CornerRadius=new CornerRadius(6),
+                Padding=new Thickness(12,8,12,4)},new Thickness(0,8,0,0));
         }
     }
 
@@ -348,7 +361,7 @@ namespace Chronos
         readonly ScrollViewer scroll;
         readonly Dictionary<TimeZoneInfo,string> keys=new Dictionary<TimeZoneInfo,string>();
         readonly TimeZoneInfo initial;
-        readonly Border list;
+        readonly Grid list;
         readonly StackPanel empty=new StackPanel{Margin=new Thickness(0,20,0,20)};
         List<TimeZoneInfo> visible;
         public TimeZoneInfo Selected{get;private set;}
